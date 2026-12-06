@@ -1,0 +1,1 @@
+- @tollbooth-dpyc/web 4.12.0 → 4.12.1. The "A tour?" offer always shows the `Esc` key cap on the No button, on a phone as well as on a mouse or trackpad.
