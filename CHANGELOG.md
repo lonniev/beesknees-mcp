@@ -8,6 +8,12 @@ Released versions appear below. **Unreleased changes live in `changelog.d/`,
 one file per change** — see the README there for why, and
 `scripts/changelog.py` for what folds them in at release time.
 
+## [0.4.9] — 2026-12-06
+
+### Changed
+
+- @tollbooth-dpyc/web 4.12.0 → 4.12.1. The "A tour?" offer always shows the `Esc` key cap on the No button, on a phone as well as on a mouse or trackpad.
+
 ## [0.4.8] — 2026-12-06
 
 ### Added
