@@ -8,6 +8,75 @@ Released versions appear below. **Unreleased changes live in `changelog.d/`,
 one file per change** — see the README there for why, and
 `scripts/changelog.py` for what folds them in at release time.
 
+## [0.4.8] — 2026-12-06
+
+### Added
+
+- "New to sats and Lightning? See what you need" appears where the real game first puts a fare in front of a signed-in newcomer: under Fund a Bee in the lobby, and under "Add sats" on the Play chooser when the balance is empty. It opens the wallet half of the explanation a visitor with no key already gets at the real game's door (what Lightning is, three wallets to start with), with no key form and nothing new to read.
+- `FirstTime` is split into a shared dialog shell, the wallet section and the key section, with the same markup as before; the wallet guide reuses the wallet section.
+
+### Changed
+
+- Directory listings now name this service as part of Tollbooth DPYC™, link its page, and are claimed on Glama; a release whose listing drifts stops before the registry.
+
+- tollbooth-dpyc 0.131.1 → 0.133.0. The standard tools now register from
+  `tollbooth.tools.<area>` modules instead of inline in `runtime.py`, so
+  those tools log under `tollbooth.tools.<area>`. Tool names, schemas and
+  descriptions are unchanged; `open_channel` results gain `courier_url`.
+
+- tollbooth-dpyc 0.133.0 → 0.133.1. A second courier request (npub proof, peer grant,
+  signature) while the first can still be answered now returns the open
+  request's nonce instead of replacing it, and sends no second DM; a process
+  that remembers an older channel checks the vault before refusing a nonce.
+
+- tollbooth-dpyc 0.133.2 → 0.135.0. 0.134.0 adds a standard tool,
+  `request_topup_url`, and a `GET /topup` route: an HTTPS link that answers 402
+  with an L402 challenge over the standard `purchase_credits` invoice and
+  credits the patron when it is paid. Its origin comes from the Oracle's
+  registered `service_url` for this operator; without one the tool answers
+  `topup_url_unavailable` before anything is invoiced. 0.135.0 makes the pricing
+  constraints do what their schemas say: a global `periodic_refresh` limit now
+  counts every patron's calls in its rolling `window_duration`;
+  `surge_pricing` counts a rolling `window` (`15m`, `1h`, `24h`) instead of the
+  current UTC hour; `happy_hour.max_discount` caps `percent_off` instead of
+  taking a further flat amount off; and a coupon use is spent only when the
+  coupon lowered the call's price. If a count a step needs can't be read, the
+  call is refused without charging. No table change.
+
+- @tollbooth-dpyc/web 4.3.1 → 4.4.0.
+
+- @tollbooth-dpyc/web 4.9.0 → 4.10.0. Profile → Sponsorship's "Ask by npub or
+  NIP-05" box takes a NIP-05 address (name@domain) as well as an npub, shows
+  who it resolves to before either ask is sent, and says clearly when the
+  domain is unknown, unreachable or blocks browsers (CORS). The operator
+  still receives the npub.
+
+- @tollbooth-dpyc/web 4.11.0 → 4.12.0. The "A tour?" offer shows a ✕ and, where there is a keyboard, an `Esc` key cap on No; Esc, the ✕ and a tap outside all answer No, and the rest of the page is inert while the question is open. `useTour` takes `busy` to hold the quiet-while offer.
+
+- @tollbooth-dpyc/web 4.5.0 → 4.6.0. The NpubGate sign-in shows an
+  "Open in browser" link for the courier request (`proveStartWithLink`).
+  The existing `proveStart` path is unchanged.
+
+- @tollbooth-dpyc/web 4.6.0 → 4.8.0. The sign-in's awaiting step is compact:
+  a "🔐 Answer in browser" button for the courier request, the confirmation
+  code as a large chip under "Match this code", and less explanatory text.
+  The sign-in calls are unchanged.
+
+- @tollbooth-dpyc/web 4.8.0 → 4.9.0. The sign-in's first step is compact:
+  a "💬 Send message" button, a small 🔒 secure / 🔑 convenient chip,
+  "Generate a new key" as a small control, and less explanatory text.
+  The sign-in calls are unchanged.
+
+### Fixed
+
+- A board has a labelled **Exit** beside the clock, solo and live, that goes back to the Play chooser. Before, the only header control was the small reset icon, which starts the same round again.
+- The Play! tab pressed while on the board (or in the lobby) returns to the chooser instead of doing nothing.
+- Choosing a tab such as Ledger or About while a board is up shows "Loading" at once. Before, the board stayed on screen until the new page's code arrived, which on a slow connection looked like the tab had not worked.
+
+- `/.well-known/*`, `/sse` and `/health` answer 404 unless the site ships a real file there. Before, they returned the page with a 200.
+
+- "A tour?" is no longer put to a player in the middle of a round. Once their bee has moved or dug in a running round, the board's offer waits (`useTour("board", { busy })`); somebody who has not touched the board is still asked, and a tour asked for from the profile still starts.
+
 ## [0.4.7] — 2026-11-26
 
 ### Changed

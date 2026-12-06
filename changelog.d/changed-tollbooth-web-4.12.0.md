@@ -1,1 +1,0 @@
-- @tollbooth-dpyc/web 4.11.0 → 4.12.0. The "A tour?" offer shows a ✕ and, where there is a keyboard, an `Esc` key cap on No; Esc, the ✕ and a tap outside all answer No, and the rest of the page is inert while the question is open. `useTour` takes `busy` to hold the quiet-while offer.
