@@ -37,7 +37,7 @@ import { useSoloMatch } from "./lib/useMatch.ts";
  * border doing it: the border is a few pixels of chrome, the wall is the shape
  * the eye already lands on.
  */
-export default function App() {
+export default function App({ onExit }: { onExit: () => void }) {
   const { match, frame, you, cooldown, cooldownMs, submit, restart } = useSoloMatch();
   const t = useT();
   const [focus, setFocus] = useState<number | null>(match.you?.hive ?? 0);
@@ -267,6 +267,7 @@ export default function App() {
       youId={match.you?.beeId ?? null}
       tag={t("board.solo")}
       elapsedSec={elapsed}
+      onExit={onExit}
       onNewMatch={newMatch}
       frame={frame}
       epoch={String(match.hives[0].round.board.id)}

@@ -324,6 +324,7 @@ const words: Translation = {
   // ─── board ───
   "board.hint": "संकेत: ",
   "board.newMatch": "नया मैच",
+  "board.exit": "बाहर निकलें",
   "board.yourHive": "तुम्हारा छत्ता",
   "board.hiveTitleYours": "{{hive}} — तुम्हारा छत्ता",
   "board.back": "मेरी मधुमक्खी पर लौटो",

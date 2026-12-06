@@ -331,6 +331,7 @@ export const en = {
   // ─── board: the race screen ───
   "board.hint": "Hint: ",
   "board.newMatch": "New match",
+  "board.exit": "Exit",
   "board.yourHive": "your hive",
   "board.hiveTitleYours": "{{hive}} — your hive",
   "board.back": "Back to my bee",

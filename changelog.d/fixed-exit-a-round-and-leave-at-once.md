@@ -1,0 +1,3 @@
+- A board has a labelled **Exit** beside the clock, solo and live, that goes back to the Play chooser. Before, the only header control was the small reset icon, which starts the same round again.
+- The Play! tab pressed while on the board (or in the lobby) returns to the chooser instead of doing nothing.
+- Choosing a tab such as Ledger or About while a board is up shows "Loading" at once. Before, the board stayed on screen until the new page's code arrived, which on a slow connection looked like the tab had not worked.

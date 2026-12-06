@@ -322,6 +322,7 @@ const words: Translation = {
   // ─── board ───
   "board.hint": "ヒント：",
   "board.newMatch": "新しい試合",
+  "board.exit": "終了",
   "board.yourHive": "あなたの巣",
   "board.hiveTitleYours": "{{hive}} — あなたの巣",
   "board.back": "自分のハチに戻る",
