@@ -25,6 +25,7 @@ import LiveBoard from "../LiveBoard.tsx";
 import SoloBoard from "../SoloBoard.tsx";
 import FirstTime from "../components/FirstTime.tsx";
 import HoneyChiclet from "../components/HoneyChiclet.tsx";
+import MoneyGuide from "../components/MoneyGuide.tsx";
 import { PageBees } from "../components/Meadow.tsx";
 import Meadowscape from "../components/Meadowscape.tsx";
 import { checkBalance } from "@tollbooth-dpyc/web";
@@ -183,9 +184,15 @@ export default function Play() {
             {t("play.signIn")}
           </Link>
         ) : balance === 0 ? (
-          <Link to="/profile" className="text-center text-sm underline text-ink/78">
-            {t("play.addSats")}
-          </Link>
+          <>
+            <Link to="/profile" className="text-center text-sm underline text-ink/78">
+              {t("play.addSats")}
+            </Link>
+            {/* The first place a signed-in newcomer is told a move is a fare. */}
+            <div className="text-center">
+              <MoneyGuide />
+            </div>
+          </>
         ) : null}
       </div>
     </>

@@ -34,6 +34,7 @@ import { useT } from "../i18n/index.ts";
 import { quoteStyles } from "../lib/quoteStyles.ts";
 import { Art } from "../art/svg.tsx";
 import { useTour } from "@tollbooth-dpyc/web/react";
+import MoneyGuide from "./MoneyGuide.tsx";
 import { tour } from "../lib/tour.ts";
 
 /** Mirrors board_store.QUORUM — bees in ONE hive, which is what starts a match.
@@ -290,14 +291,18 @@ export default function Lobby({
           </p>
         </div>
       ) : (
-        <button
-          onClick={fund}
-          disabled={busy}
-          {...tour("lobby.fund")}
-          className="mx-auto flex items-center gap-2 rounded-xl bg-[var(--color-you)] px-6 py-3 font-semibold text-black disabled:opacity-40"
-        >
-          <Zap size={16} /> {busy ? t("lobby.funding") : t("lobby.fund")}
-        </button>
+        <div className="flex flex-col items-center gap-3">
+          <button
+            onClick={fund}
+            disabled={busy}
+            {...tour("lobby.fund")}
+            className="flex items-center gap-2 rounded-xl bg-[var(--color-you)] px-6 py-3 font-semibold text-black disabled:opacity-40"
+          >
+            <Zap size={16} /> {busy ? t("lobby.funding") : t("lobby.fund")}
+          </button>
+          {/* A fare is about to be spent, perhaps for the first time. */}
+          <MoneyGuide />
+        </div>
       )}
 
       {explaining && (
