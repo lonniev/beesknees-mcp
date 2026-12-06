@@ -19,7 +19,7 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Bot, Zap } from "lucide-react";
 import LiveBoard from "../LiveBoard.tsx";
 import SoloBoard from "../SoloBoard.tsx";
@@ -42,6 +42,12 @@ export default function Play() {
   const [explaining, setExplaining] = useState(false);
   const nav = useNavigate();
   const t = useT();
+  // Every arrival at this page puts the chooser back, the Play! tab pressed
+  // while already here included. A pressed tab keeps the route and changes only
+  // the location's key, which is what the board used to ignore: the tab did
+  // nothing and the round stayed on screen.
+  const { key } = useLocation();
+  useEffect(() => setMode("choosing"), [key]);
   // The chooser's tour, while the chooser is what is on screen.
   useTour("play", { ready: mode === "choosing" });
 
@@ -66,8 +72,9 @@ export default function Play() {
   // foragers INSIDE its playfield, where the hives paint over them so a loose
   // bee can never be taken for a racer. A layer behind the board would put one
   // beside it with no such guarantee.
-  if (mode === "solo") return <SoloBoard />;
-  if (mode === "live") return <LiveBoard session={session} />;
+  const leave = () => setMode("choosing");
+  if (mode === "solo") return <SoloBoard onExit={leave} />;
+  if (mode === "live") return <LiveBoard session={session} onExit={leave} />;
 
   const canPlayLive = session.signedIn && (balance === null || balance > 0);
   /**

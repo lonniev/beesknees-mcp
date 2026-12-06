@@ -15,7 +15,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import RoundTally, { type Pot } from "./RoundTally.tsx";
-import { Hourglass, Maximize2, Minimize2, Repeat, RotateCcw } from "lucide-react";
+import { Hourglass, LogOut, Maximize2, Minimize2, Repeat, RotateCcw } from "lucide-react";
 import { Art } from "../art/svg.tsx";
 import type { SymbolId } from "../art/shapes.ts";
 import type { ActionLabel } from "../game/verbs.ts";
@@ -50,6 +50,12 @@ export interface BoardScreenProps {
   /** A word beside the title — "solo", or the live game's bee count. */
   tag?: string;
   elapsedSec: number;
+  /**
+   * Leave the board for the chooser. Always offered, and labelled: the reset
+   * icon beside it starts the SAME board over, and was for a while the only
+   * control in the header, so a player who wanted OUT had nothing that said so.
+   */
+  onExit: () => void;
   /** Offered only where starting again is yours to do, which live play is not. */
   onNewMatch?: () => void;
   /**
@@ -327,6 +333,13 @@ export default function BoardScreen(p: BoardScreenProps) {
           <span>
             {String(Math.floor(p.elapsedSec / 60))}:{String(p.elapsedSec % 60).padStart(2, "0")}
           </span>
+          <button
+            onClick={p.onExit}
+            className="flex items-center gap-1 rounded-md border border-ink/20 px-2 py-1 text-[13px] font-medium text-ink/85 hover:bg-ink/7"
+          >
+            <LogOut size={14} aria-hidden="true" />
+            {t("board.exit")}
+          </button>
           {p.onNewMatch && (
             <button onClick={p.onNewMatch} className="rounded-md p-1.5 hover:bg-ink/7" title={t("board.newMatch")} {...tour("board.new")}>
               <RotateCcw size={16} />

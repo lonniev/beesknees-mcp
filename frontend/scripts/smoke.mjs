@@ -31,7 +31,7 @@ try {
     // The board, not the router shell — this check exists to prove a full
   // board paints, and the shell would render an empty route on the server.
   const { default: App } = await server.ssrLoadModule("/src/SoloBoard.tsx");
-  const html = renderToString(createElement(App));
+  const html = renderToString(createElement(App, { onExit: () => {} }));
   // Count only the boards. Every lucide icon is an <svg> with paths too, which
   // is how an earlier version of this check "found" seven hives.
   const count = (re) => (html.match(re) || []).length;
@@ -75,6 +75,9 @@ try {
   // fifth one. This is the assertion that would have caught it.
   if (boards !== HIVES) problems.push(`want exactly ${HIVES} hive boards, got ${boards}`);
   if (bees < HIVES * SEATS) problems.push(`want ${HIVES * SEATS} bees on screen, got ${bees}`);
+  // A player must be able to LEAVE the board. The reset icon was the only
+  // control in the header for a long while, and it restarts the same round.
+  if (!/Exit<\/button>/.test(html)) problems.push("the board has no labelled Exit");
   if (html.includes("NaN")) problems.push("NaN reached the markup");
   if (youMarks < 3) problems.push(`your own bee is not marked (${youMarks} refs; want spoke + halo + ring)`);
 

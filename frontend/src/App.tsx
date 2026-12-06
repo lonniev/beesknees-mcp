@@ -178,7 +178,7 @@ export default function App() {
       {!onBoard && <PageBees />}
 
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <Suspense fallback={<p className="px-4 py-6 text-sm text-ink/60">{t("app.loading")}</p>}>
+        <Suspense key={path} fallback={<p className="px-4 py-6 text-sm text-ink/60">{t("app.loading")}</p>}>
         <Routes>
           <Route path="/" element={<Play />} />
           {/* Kept alongside `/`, not replaced by it. It is in `sitemap.xml`,

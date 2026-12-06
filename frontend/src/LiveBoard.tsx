@@ -60,7 +60,7 @@ function asBee(b: LiveBee): Bee {
   };
 }
 
-export default function LiveBoard({ session }: { session: Session }) {
+export default function LiveBoard({ session, onExit }: { session: Session; onExit: () => void }) {
   const call = useCallback(
     (tool: string, args: Record<string, unknown>) =>
       callTool(tool, args, { bestEffort: true }) as Promise<unknown>,
@@ -409,6 +409,7 @@ export default function LiveBoard({ session }: { session: Session }) {
               unwon: true,
             }
       }
+      onExit={onExit}
       // Leaving is the player's own move: the result stays until they are done
       // reading it, rather than the next lobby taking the screen from under
       // them. Offered on ANY ending, not only a win — the loser needs the way
