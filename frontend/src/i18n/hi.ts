@@ -177,6 +177,7 @@ const words: Translation = {
   "play.empty": "तुम्हारा बैलेंस ख़ाली है — हर हरकत का किराया है।",
   "play.signIn": "मेरे पास पहले से npub है — साइन इन",
   "play.addSats": "sats जोड़ो",
+  "money.guide": "sats और Lightning आपके लिए नए हैं? देखें आपको क्या चाहिए",
 
   // ─── firstTime ───
   "firstTime.title": "दो चीज़ें, और दोनों मुफ़्त में तैयार होती हैं",

@@ -59,6 +59,14 @@ try {
   const aimed = aimMarks(draw(120));
   const unaimed = aimMarks(draw(null));
 
+  // The way to the sats-and-Lightning guide must be on screen where a fare first
+  // appears, and what it opens must be the wallet half of the existing guide —
+  // not the key form, which a signed-in player has no use for.
+  const { default: MoneyGuide } = await server.ssrLoadModule("/src/components/MoneyGuide.tsx");
+  const { WalletGuide } = await server.ssrLoadModule("/src/components/FirstTime.tsx");
+  const guideLink = renderToString(createElement(MoneyGuide));
+  const walletGuide = renderToString(createElement(WalletGuide, { onClose: () => {} }));
+
   const problems = [];
   // Your own bee gets a spoke and a halo nothing else on the board uses; if it
   // is missing, a player cannot find themselves among twelve identical glyphs.
@@ -78,6 +86,10 @@ try {
   // A player must be able to LEAVE the board. The reset icon was the only
   // control in the header for a long while, and it restarts the same round.
   if (!/Exit<\/button>/.test(html)) problems.push("the board has no labelled Exit");
+  if (!/New to sats and Lightning\?/.test(guideLink)) problems.push("the sats guide link is not drawn");
+  if (!/Wallet of Satoshi/.test(walletGuide) || /Make me a key/.test(walletGuide)) {
+    problems.push("the wallet guide should hold the wallets and no key form");
+  }
   if (html.includes("NaN")) problems.push("NaN reached the markup");
   if (youMarks < 3) problems.push(`your own bee is not marked (${youMarks} refs; want spoke + halo + ring)`);
 

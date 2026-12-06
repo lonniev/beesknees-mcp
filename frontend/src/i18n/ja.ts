@@ -177,6 +177,7 @@ const words: Translation = {
   "play.empty": "残高がありません — どの動きにも料金がかかります。",
   "play.signIn": "npub を持っています — サインイン",
   "play.addSats": "sats を追加",
+  "money.guide": "satsやLightningは初めてですか？必要なものを見る",
 
   // ─── firstTime ───
   "firstTime.title": "必要なのは二つ。どちらも無料で用意できます",

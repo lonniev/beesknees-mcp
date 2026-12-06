@@ -177,6 +177,7 @@ const words: Translation = {
   "play.empty": "Ton solde est vide — chaque mouvement a un tarif.",
   "play.signIn": "J’ai déjà une npub — me connecter",
   "play.addSats": "Ajouter des sats",
+  "money.guide": "Nouveau avec les sats et Lightning ? Voyez ce qu'il vous faut",
 
   // ─── firstTime ───
   "firstTime.title": "Deux choses, et les deux sont gratuites à mettre en place",

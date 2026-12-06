@@ -184,6 +184,7 @@ export const en = {
   "play.empty": "Your balance is empty — every motion is a fare.",
   "play.signIn": "I already have an npub — sign in",
   "play.addSats": "Add sats",
+  "money.guide": "New to sats and Lightning? See what you need",
 
   // ─── firstTime: what the real game needs ───
   "firstTime.title": "Two things, and both are free to set up",

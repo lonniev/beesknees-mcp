@@ -177,6 +177,7 @@ const words: Translation = {
   "play.empty": "你的余额是空的——每个动作都要付费。",
   "play.signIn": "我已经有 npub——登录",
   "play.addSats": "充值 sats",
+  "money.guide": "初次接触 sats 和 Lightning？看看你需要什么",
 
   // ─── firstTime ───
   "firstTime.title": "两样东西，都可以免费准备好",
