@@ -6,7 +6,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { lintTours } from "@tollbooth-dpyc/web";
-import { TARGETS, TOUR_PAGES, tours } from "./tour.ts";
+import { TARGETS, TOUR_PAGES, roundUnderway, tours } from "./tour.ts";
 
 const TOURS = tours();
 
@@ -47,5 +47,18 @@ describe("the tour and the pages", () => {
   });
   it("speaks in the voice the package holds every site to", () => {
     assert.deepEqual(lintTours(TOURS), []);
+  });
+});
+
+describe("when the board's tour waits", () => {
+  it("waits for a round the player has joined in", () => {
+    assert.equal(roundUnderway("running", 1, 0), true);
+    assert.equal(roundUnderway("running", 0, 2), true);
+  });
+  it("offers itself to somebody who has not touched the board yet", () => {
+    assert.equal(roundUnderway("running", 0, 0), false);
+  });
+  it("has nothing to wait for once the round is over or has not started", () => {
+    for (const state of ["forming", "ended", "settled", "abandoned"]) assert.equal(roundUnderway(state, 9, 9), false);
   });
 });

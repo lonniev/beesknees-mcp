@@ -1,0 +1,1 @@
+- "A tour?" is no longer put to a player in the middle of a round. Once their bee has moved or dug in a running round, the board's offer waits (`useTour("board", { busy })`); somebody who has not touched the board is still asked, and a tour asked for from the profile still starts.

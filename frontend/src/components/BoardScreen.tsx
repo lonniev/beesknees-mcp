@@ -47,6 +47,9 @@ export interface BoardScreenProps {
   yourHive: number | null;
   youId: number | null;
 
+  /** The player is mid-round: the board's tour offer waits (see `roundUnderway`). */
+  underway: boolean;
+
   /** A word beside the title — "solo", or the live game's bee count. */
   tag?: string;
   elapsedSec: number;
@@ -257,7 +260,7 @@ export default function BoardScreen(p: BoardScreenProps) {
    * and then wrapped to four lines in a column beside the tactic buttons. A
    * sentence needs the width of a sentence.
    */
-  useTour("board");
+  useTour("board", { busy: p.underway });
   const hintLine = (
     <span className="block px-2 text-center text-[13px] font-semibold leading-snug text-ink/90" {...tour("board.hint")}>
       <span className="font-normal text-ink/65">{t("board.hint")}</span>
