@@ -25,6 +25,7 @@ import { useT } from "./i18n/index.ts";
 import { COMB, DEFAULT_RULES, TICK_MS, makeGeometry, neighbors, ringOf, type Bee } from "./game/rules.ts";
 import { routeToward, stepToward } from "./game/bots.ts";
 import { cooldownLeft, useLiveMatch, type LiveBee } from "./lib/useLiveMatch.ts";
+import { roundUnderway } from "./lib/tour.ts";
 import { callTool } from "@tollbooth-dpyc/web";
 import type { Session } from "@tollbooth-dpyc/web/react";
 import { claimPrize, dig as callDig, fly as callFly, seal as callSeal } from "./lib/mcp";
@@ -410,6 +411,7 @@ export default function LiveBoard({ session, onExit }: { session: Session; onExi
             }
       }
       onExit={onExit}
+      underway={roundUnderway(live.state, mine?.moves ?? 0, mine?.digs ?? 0)}
       // Leaving is the player's own move: the result stays until they are done
       // reading it, rather than the next lobby taking the screen from under
       // them. Offered on ANY ending, not only a win — the loser needs the way

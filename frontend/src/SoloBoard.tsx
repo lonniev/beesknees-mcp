@@ -20,6 +20,7 @@ import { hiveName, queenOf, queenTitle } from "./lib/names.ts";
 import { useT } from "./i18n/index.ts";
 import { cellCentre } from "./lib/polar.ts";
 import { useSoloMatch } from "./lib/useMatch.ts";
+import { roundUnderway } from "./lib/tour.ts";
 
 /**
  * The three things a bee can do, named rather than inferred.
@@ -268,6 +269,7 @@ export default function App({ onExit }: { onExit: () => void }) {
       tag={t("board.solo")}
       elapsedSec={elapsed}
       onExit={onExit}
+      underway={roundUnderway(match.state, you?.moves ?? 0, you?.digs ?? 0)}
       onNewMatch={newMatch}
       frame={frame}
       epoch={String(match.hives[0].round.board.id)}

@@ -30,6 +30,16 @@ export function tour(id: Target): { "data-tour": Target } {
   return { "data-tour": id };
 }
 
+/**
+ * Whether a round is one the player has joined in: it is running, and their bee
+ * has moved or dug. The board's "A tour?" is for somebody looking for where to
+ * start, and waits while this is true; a player who stops to think between
+ * moves has not gone looking.
+ */
+export function roundUnderway(state: string, moves: number, digs: number): boolean {
+  return state === "running" && moves + digs > 0;
+}
+
 export const TOUR_PAGES = ["play", "lobby", "board", "honey", "signin", "account"] as const;
 export type TourPage = (typeof TOUR_PAGES)[number];
 
