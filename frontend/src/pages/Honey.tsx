@@ -4,7 +4,8 @@
  * One strip — a place to type, or the browser's position with consent — then
  * the sellers on a map and in a list that share their numbers. The service does
  * the finding (four directories, merged and checked); this page only asks and
- * draws.
+ * draws. While a question is out, a veil over the map and the list shows a
+ * bee and a line about seeking, and leaves when that question ends.
  *
  * The map's own element keeps a constant className and all sizing sits on the
  * frame round it: React rewrites the whole class attribute on a re-render,
@@ -14,23 +15,32 @@
  * to prove they paint.
  */
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ExternalLink, LocateFixed, Phone, Search } from "lucide-react";
 import type { Map as LeafletMap, LayerGroup } from "leaflet";
-import { NpubGate, type Session } from "@tollbooth-dpyc/web/react";
+import { NpubGate, QuoteScroller, useTour, type Session } from "@tollbooth-dpyc/web/react";
 import { findHoney, type HoneyAnswer } from "../lib/mcp";
 import { distanceLabel, locateMe, sellerGlyph, sourceBadges, usesMiles } from "../lib/honey";
-import { useTour } from "@tollbooth-dpyc/web/react";
 import { tour } from "../lib/tour.ts";
 import { Art } from "../art/svg.tsx";
 import { useT } from "../i18n/index.ts";
+import { SEEK_INTERVAL_MS, seekingQuotes } from "../lib/seeking.ts";
+import { seekingStyles } from "../lib/quoteStyles.ts";
 
 const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const TILE_CREDIT = "© OpenStreetMap contributors";
 
-export default function Honey({ session }: { session: Session }) {
+export default function Honey({
+  session,
+  search = findHoney,
+}: {
+  session: Session;
+  /** The question the hive is asked. The page's own, unless a caller is standing one in. */
+  search?: (near: string) => Promise<HoneyAnswer>;
+}) {
   useTour("honey", { ready: session.signedIn });
   const t = useT();
+  const seeking = useMemo(() => seekingQuotes(t), [t]);
   const [near, setNear] = useState("");
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState<HoneyAnswer | null>(null);
@@ -38,7 +48,17 @@ export default function Honey({ session }: { session: Session }) {
   const host = useRef<HTMLDivElement | null>(null);
   const map = useRef<LeafletMap | null>(null);
   const drawn = useRef<LayerGroup | null>(null);
+  // Which search is the one on screen. A later ask bumps it, and an earlier
+  // ask that then returns — success, error, or a page that has gone — does
+  // not paint and does not take the veil down.
+  const flight = useRef(0);
   const miles = usesMiles(typeof navigator === "undefined" ? "" : navigator.language);
+
+  useEffect(() => {
+    return () => {
+      flight.current += 1;
+    };
+  }, []);
 
   // ── The map, once ──────────────────────────────────────────────────────
   useEffect(() => {
@@ -105,16 +125,20 @@ export default function Honey({ session }: { session: Session }) {
   // ── Asking ─────────────────────────────────────────────────────────────
   async function ask(where: string) {
     const q = where.trim();
-    if (!q || busy) return;
+    if (!q) return;
+    const mine = ++flight.current;
     setBusy(true);
     setNote("");
     try {
-      setAnswer(await findHoney(q));
+      const found = await search(q);
+      if (mine !== flight.current) return;
+      setAnswer(found);
     } catch (e) {
+      if (mine !== flight.current) return;
       setAnswer(null);
       setNote(e instanceof Error ? e.message : t("honey.noAnswer"));
     } finally {
-      setBusy(false);
+      if (mine === flight.current) setBusy(false);
     }
   }
 
@@ -193,79 +217,102 @@ export default function Honey({ session }: { session: Session }) {
         </button>
       </form>
 
-      {(note || refusal) && (
+      {(note || refusal) && !busy && (
         <p className="text-sm text-[var(--color-wax-ink)]">{note || refusal}</p>
       )}
 
-      <div className="relative h-[40vh] min-h-[260px] overflow-hidden rounded-xl border border-ink/14" {...tour("honey.map")}>
-        {/* Sized by the frame; its own classes never change (see the header). */}
-        <div ref={host} className="h-full w-full bg-[var(--color-far)]" />
+      {/* The map and the list share one veil. It is absolute, so a search does
+        * not push the page, and the lines sit over the map — the part that is
+        * on screen — while the list underneath is only dimmed. */}
+      <div className="relative flex flex-col gap-2" aria-busy={busy}>
+        <div className="relative h-[40vh] min-h-[260px] overflow-hidden rounded-xl border border-ink/14" {...tour("honey.map")}>
+          {/* Sized by the frame; its own classes never change (see the header). */}
+          <div ref={host} className="h-full w-full bg-[var(--color-far)]" />
+        </div>
+
+        {sellers.length > 0 && (
+          <ol className="flex flex-col gap-2" {...tour("honey.sellers")}>
+            {sellers.map((s, i) => (
+              <li key={`${s.name}-${i}`} className="flex items-start gap-3 rounded-xl border border-ink/14 p-3">
+                <span className="honey-pin honey-pin-inline shrink-0" aria-hidden="true">
+                  <span>{i + 1}</span>
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="text-[15px] font-semibold text-ink/95">
+                      <span aria-hidden="true">{sellerGlyph(s.kind)} </span>
+                      {s.name}
+                    </span>
+                    <span className="text-xs text-ink/65">
+                      {distanceLabel(s.distance_km, miles)} {s.bearing}
+                    </span>
+                  </span>
+                  {s.address && <span className="mt-0.5 block text-sm text-ink/78">{s.address}</span>}
+                  <span className="mt-1 flex flex-wrap gap-1" aria-label={t("honey.listedBy")}>
+                    {sourceBadges(s.sources).map((b) => (
+                      <span
+                        key={b}
+                        className="rounded-full border border-ink/14 bg-ink/4 px-2 py-px text-[11px] font-medium text-ink/70"
+                      >
+                        {b}
+                      </span>
+                    ))}
+                  </span>
+                  <span className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                    {s.website && (
+                      <a
+                        href={s.website}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className="flex items-center gap-1 text-[var(--color-wax-ink)] underline decoration-dotted underline-offset-4"
+                      >
+                        {t("honey.website")} <ExternalLink size={11} />
+                      </a>
+                    )}
+                    {s.phone && (
+                      <a href={`tel:${s.phone.replace(/[^\d+]/g, "")}`} className="flex items-center gap-1 text-ink/78">
+                        <Phone size={12} /> {s.phone}
+                      </a>
+                    )}
+                  </span>
+                  {s.verify.length > 0 && (
+                    <span className="mt-1 block text-xs text-[var(--color-wax-ink)]">
+                      {t("honey.checkFirst", { what: s.verify.join("; ") })}
+                    </span>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
+
+        {answer?.success && (
+          <p className="text-[11px] leading-snug text-ink/65">{(answer.attribution ?? []).join(" · ")}</p>
+        )}
+
         {busy && (
-          <div className="pointer-events-none absolute inset-0 z-[500] flex items-center justify-center bg-sky/50">
-            <span className="animate-pulse text-3xl" aria-label={t("honey.searching")}>🐝</span>
+          <div
+            role="status"
+            aria-label={t("honey.searching")}
+            className="pointer-events-none absolute inset-0 z-[1100] bg-sky/90"
+          >
+            {/* Over the map, which keeps its height, rather than centred on a
+              * list that may run well down the page. The height is the map's,
+              * and no taller than the veil itself. */}
+            <div className="flex h-[min(40vh,100%)] min-h-[260px] items-center justify-center overflow-hidden px-5 py-4">
+              <div className="flex w-full max-w-xl flex-col items-center gap-3">
+                <span className="text-4xl leading-none motion-safe:animate-pulse" aria-hidden="true">🐝</span>
+                <QuoteScroller
+                  quotes={seeking}
+                  intervalMs={SEEK_INTERVAL_MS}
+                  heading={t("honey.searching")}
+                  classNames={seekingStyles}
+                />
+              </div>
+            </div>
           </div>
         )}
       </div>
-
-      {sellers.length > 0 && (
-        <ol className="flex flex-col gap-2" {...tour("honey.sellers")}>
-          {sellers.map((s, i) => (
-            <li key={`${s.name}-${i}`} className="flex items-start gap-3 rounded-xl border border-ink/14 p-3">
-              <span className="honey-pin honey-pin-inline shrink-0" aria-hidden="true">
-                <span>{i + 1}</span>
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="flex flex-wrap items-baseline gap-x-2">
-                  <span className="text-[15px] font-semibold text-ink/95">
-                    <span aria-hidden="true">{sellerGlyph(s.kind)} </span>
-                    {s.name}
-                  </span>
-                  <span className="text-xs text-ink/65">
-                    {distanceLabel(s.distance_km, miles)} {s.bearing}
-                  </span>
-                </span>
-                {s.address && <span className="mt-0.5 block text-sm text-ink/78">{s.address}</span>}
-                <span className="mt-1 flex flex-wrap gap-1" aria-label={t("honey.listedBy")}>
-                  {sourceBadges(s.sources).map((b) => (
-                    <span
-                      key={b}
-                      className="rounded-full border border-ink/14 bg-ink/4 px-2 py-px text-[11px] font-medium text-ink/70"
-                    >
-                      {b}
-                    </span>
-                  ))}
-                </span>
-                <span className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                  {s.website && (
-                    <a
-                      href={s.website}
-                      target="_blank"
-                      rel="noreferrer noopener"
-                      className="flex items-center gap-1 text-[var(--color-wax-ink)] underline decoration-dotted underline-offset-4"
-                    >
-                      {t("honey.website")} <ExternalLink size={11} />
-                    </a>
-                  )}
-                  {s.phone && (
-                    <a href={`tel:${s.phone.replace(/[^\d+]/g, "")}`} className="flex items-center gap-1 text-ink/78">
-                      <Phone size={12} /> {s.phone}
-                    </a>
-                  )}
-                </span>
-                {s.verify.length > 0 && (
-                  <span className="mt-1 block text-xs text-[var(--color-wax-ink)]">
-                    {t("honey.checkFirst", { what: s.verify.join("; ") })}
-                  </span>
-                )}
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
-
-      {answer?.success && (
-        <p className="text-[11px] leading-snug text-ink/65">{(answer.attribution ?? []).join(" · ")}</p>
-      )}
     </div>
   );
 }
