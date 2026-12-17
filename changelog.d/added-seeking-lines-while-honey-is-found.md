@@ -1,0 +1,1 @@
+- While the honey finder is asking, the map and the list sit under a veil: a bee, and lines about seeking that change every few seconds, each with the person who said it. The veil leaves when that search ends, and a search a later one has overtaken does not take it down.

@@ -6,6 +6,7 @@ import { LANGUAGES, localeProblems, setLanguage, translate } from "@tollbooth-dp
 import english from "../i18n/en.ts";
 import { registered, WORDS } from "../i18n/index.ts";
 import { QUOTE_COUNT } from "./quotes.ts";
+import { SEEK_COUNT } from "./seeking.ts";
 import { TERM_IDS } from "./glossary.ts";
 
 for (const { code } of LANGUAGES.filter((l) => l.code !== "en")) {
@@ -35,5 +36,10 @@ test("every quote and glossary term the code asks for has its English", () => {
     assert.ok(english[`quotes.${i}.author` as keyof typeof english], `quote ${i}'s author`);
   }
   assert.equal(english[`quotes.${QUOTE_COUNT}.text` as keyof typeof english], undefined, "a quote the lobby never shows");
+  for (let i = 0; i < SEEK_COUNT; i++) {
+    assert.ok(english[`honey.seek.${i}.text` as keyof typeof english], `seeking line ${i}`);
+    assert.ok(english[`honey.seek.${i}.author` as keyof typeof english], `seeking line ${i}'s author`);
+  }
+  assert.equal(english[`honey.seek.${SEEK_COUNT}.text` as keyof typeof english], undefined, "a seeking line the finder never shows");
   for (const id of TERM_IDS) assert.ok(english[`glossary.${id}.tip` as keyof typeof english], id);
 });

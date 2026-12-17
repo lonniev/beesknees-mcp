@@ -14,3 +14,18 @@ export const quoteStyles: QuoteScrollerClassNames = {
   mark: "text-[var(--color-wax-ink)]",
   author: "font-mono text-[10px] uppercase tracking-[0.28em] text-ink/65",
 };
+
+/**
+ * The same scroller, over the honey finder's map. A measure that stays put
+ * from a phone to a wide desktop, so a line neither stretches into one thin
+ * row nor wraps a single word onto its own. The scroller reserves the height
+ * of the longest line, which is why nothing here sets a height of its own.
+ */
+export const seekingStyles: QuoteScrollerClassNames = {
+  root: "w-full max-w-xl text-center",
+  heading: "font-mono text-[11px] uppercase tracking-[0.16em] text-ink/70 sm:tracking-[0.22em]",
+  figure: "mx-auto flex w-full max-w-[34rem] flex-col items-center justify-center gap-2",
+  text: "text-balance font-serif text-[15px] italic leading-snug text-ink/85 sm:text-[16px] sm:leading-relaxed",
+  mark: "text-[var(--color-wax-ink)]",
+  author: "text-pretty max-w-[26rem] font-mono text-[10px] uppercase leading-relaxed tracking-[0.12em] text-ink/65 sm:tracking-[0.18em]",
+};
