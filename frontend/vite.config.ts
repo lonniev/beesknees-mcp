@@ -19,7 +19,7 @@ export default defineConfig({
       mcpUrl: "https://beesknees.tollbooth-dpyc.com/mcp",
       toolPrefix: "beesknees",
       source: "https://github.com/lonniev/beesknees-mcp",
-      registryName: "io.github.lonniev/beesknees-mcp",
+      registryName: "com.tollbooth-dpyc/beesknees-mcp",
       body: "../src/beesknees_mcp/llms.txt",
       links: [{ label: "Preview card", url: "https://beesknees.tollbooth-dpyc.com/og-image.jpg" }, { label: "Good Earth, the growers' MCP", url: "https://goodearth.tollbooth-dpyc.com" }],
     }),

@@ -1,0 +1,1 @@
+- The Official MCP Registry name is `com.tollbooth-dpyc/beesknees-mcp`. A tag publish asks the fleet publisher to register this server under that namespace.
