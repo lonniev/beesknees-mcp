@@ -189,6 +189,9 @@ class FakeVault:
 
         if s.startswith(f"DELETE FROM {store.BEES} WHERE match_id"):
             keys = [k for k, b in self.bees.items() if b["match_id"] == p[0]]
+            if "label LIKE" in s:
+                prefix = str(p[1]).rstrip("%")
+                keys = [k for k in keys if str(self.bees[k].get("label") or "").startswith(prefix)]
             for k in keys:
                 del self.bees[k]
             return {"rows": [], "rowCount": len(keys)}
@@ -1845,3 +1848,53 @@ def test_the_ledger_is_paged_and_sorted_by_the_server(vault) -> None:
         assert len(odd["settlements"]) == 3
 
     asyncio.run(go())
+
+
+# ── Sim-only forming lobbies ─────────────────────────────────────────────
+
+
+async def test_advance_clears_a_sim_only_forming_lobby(vault):
+    """A leftover stand-in cannot play itself: its key lived in a worker that
+    is gone. `check_now` runs `advance`, so the next tick empties the room
+    without a manual delete — the stuck `quiet-fish-knows` lobby is this."""
+    await match_flow.ensure_forming()
+    m = await store.forming_match()
+    mid = str(m["match_id"])
+    await store.take_seat(mid, "npub-sim-digger-0", "sim-digger-0", 0)
+
+    out = await match_flow.advance()
+
+    assert await store.bees_in(mid) == []
+    assert any("stand-in" in a for a in out["acted"])
+    still = await store.forming_match()
+    assert still is not None and str(still["match_id"]) == mid
+    assert still["state"] == "forming"
+
+
+async def test_advance_leaves_a_forming_lobby_that_holds_a_person(vault):
+    """A stand-in seated to top up a waiting person is wanted. Clearing it
+    would empty the board around the player it was filled for."""
+    await match_flow.ensure_forming()
+    m = await store.forming_match()
+    mid = str(m["match_id"])
+    await store.take_seat(mid, "npub-sim-digger-0", "sim-digger-0", 0)
+    await store.take_seat(mid, "npub-human", "ab12cd34", 1)
+
+    out = await match_flow.advance()
+
+    labels = sorted(str(b["label"]) for b in await store.bees_in(mid))
+    assert labels == ["ab12cd34", "sim-digger-0"]
+    assert not any("stand-in" in a for a in out["acted"])
+
+
+async def test_advance_leaves_an_empty_forming_lobby_alone(vault):
+    await match_flow.ensure_forming()
+    m = await store.forming_match()
+    mid = str(m["match_id"])
+
+    out = await match_flow.advance()
+
+    assert await store.bees_in(mid) == []
+    assert not any("stand-in" in a for a in out["acted"])
+    still = await store.forming_match()
+    assert still is not None and str(still["match_id"]) == mid

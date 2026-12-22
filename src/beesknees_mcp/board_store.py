@@ -579,15 +579,14 @@ SIM_LABEL = "sim-"
 def all_stand_ins(seated: list[dict[str, Any]]) -> bool:
     """Is every bee in this room a stand-in, with no person among them?
 
-    The question the greeter creates. A sim seated to TOP UP a room is wanted:
-    a person is waiting and it is there so they can play. A sim seated into an
-    EMPTY room is bait — it exists so the next visitor is not asked to be the
-    one who starts something — and its job is finished the moment that visitor
-    arrives.
+    A sim seated to TOP UP a room is wanted: a person is waiting and it is
+    there so they can play. A room of nothing but stand-ins has nobody to
+    play for — leftover bait, or a top-up whose person has gone — and its
+    keys live in a worker that may already be gone.
 
-    A room of nothing but stand-ins can only have come from baiting, because
-    topping up requires somebody to top up FOR. That is what makes this safe to
-    act on: it cannot mistake a wanted bee for a spent one.
+    Topping up requires somebody to top up FOR, so a room of only stand-ins
+    cannot be a wanted fill. That is what makes this safe to act on: it
+    cannot mistake a wanted bee for a spent one.
     """
     return bool(seated) and all(
         str(b.get("label") or "").startswith(SIM_LABEL) for b in seated
@@ -613,7 +612,8 @@ async def release_bait(match_id: str) -> int:
         f"DELETE FROM {BEES} WHERE match_id = $1 AND label LIKE $2",
         [match_id, f"{SIM_LABEL}%"],
     )
-    logger.info("released %d stand-in(s) from %s — a person arrived", len(seated), match_id)
+    await bump(match_id)
+    logger.info("released %d stand-in(s) from %s", len(seated), match_id)
     return len(seated)
 
 

@@ -137,6 +137,21 @@ async def advance() -> dict[str, Any]:
     for m in await store.live_matches():
         mid = str(m["match_id"])
         if str(m["state"]) == "forming":
+            # A forming lobby of nothing but stand-ins has nobody who can play
+            # them: the worker that minted their keys is gone, and `join` only
+            # released bait when a person arrived. `check_now` is the clock, so
+            # this is what clears a stuck sim-only room on the next tick
+            # without a manual delete. A lobby that still holds a person is
+            # left alone — those stand-ins are the top-up they are waiting on.
+            released = await store.release_bait(mid)
+            if released:
+                acted.append(f"released {released} stand-in(s) from {mid}")
+                # The row in hand was read before the seats were given back.
+                # Starting from it could open a round on an empty board if a
+                # sim-only room had somehow stamped quorum.
+                if not await store.bees_in(mid):
+                    continue
+                m = await store.get_match(mid) or m
             if await _maybe_start(m):
                 acted.append(f"started {mid}")
         elif str(m["state"]) == "running":

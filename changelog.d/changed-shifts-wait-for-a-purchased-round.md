@@ -1,0 +1,2 @@
+- An empty lobby no longer gets a greeter bee. Sims seat only when a person who has paid for a seat is already waiting, and a Modal shift that finds nobody waiting leaves at once rather than watching an empty meadow. A shift that was busy stays a couple of minutes after the last human leaves, then goes idle until the next purchased round.
+- `check_now` now clears a forming lobby that holds only stand-ins. A leftover sim cannot play itself — its key lived in a worker that is gone — and a room with a person still in it is left alone.
