@@ -7,14 +7,11 @@ quorum, so a lone patron who has paid for a bee would otherwise sit in a lobby
 waiting for seven strangers who are not coming. Sim bees make up the shortfall
 and no more: they are there so a real player can play, not to fill the room.
 
-**Except one.** An EMPTY lobby gets a single bee straight away, before anybody
-arrives — because the first visitor to a room of eight empty combs is being
-asked to be the one who starts something, and almost nobody wants to lead. They
-will happily be the second. That bee is the only one seated for nobody, and the
-rule that follows from it is the important half: a room holding sims and no
-people is NOT topped up. Without that, a greeter would read as "a bee is
-waiting", the swarm would fill the board around it, and a match of forty bots
-and no players would run itself.
+**Nobody is seated for an empty room.** A lobby with no person in it is left
+alone — empty, or holding only leftover stand-ins. A room of sims is NOT
+topped up. Without that, a leftover bee would read as "somebody is waiting",
+the swarm would fill the board around it, and a match of forty bots and no
+players would run itself.
 
 **Never move faster than a person could.** A bot decides in microseconds; the
 cooldown exists so money cannot buy speed, and it is undone entirely by an
@@ -68,19 +65,13 @@ SEAT_BATCH = 8
 
 #: How a sim bee is recognised in a board the server hands back.
 #:
-#: A shift knows its OWN bees by npub, and that is not the question here: the
-#: greeter this shift must not mistake for a person was very likely seated by
-#: the shift before it. The label is what travels. Patrons do not choose theirs
-#: — the app sends eight characters of their npub — so a human labelled `sim-`
-#: takes a deliberate direct call to `join_match`, and the only consequence is
-#: that the swarm declines to fill the room around them.
+#: A shift knows its OWN bees by npub, and that is not the question here: a
+#: leftover stand-in this shift must not mistake for a person was very likely
+#: seated by the shift before it. The label is what travels. Patrons do not
+#: choose theirs — the app sends eight characters of their npub — so a human
+#: labelled `sim-` takes a deliberate direct call to `join_match`, and the only
+#: consequence is that the swarm declines to fill the room around them.
 SIM_LABEL = board_store.SIM_LABEL
-
-#: Bees seated into a room that is completely empty.
-#:
-#: One. The point is that nobody has to be first, and a second bot would start
-#: making up numbers — which is the thing this module says it does not do.
-GREETERS = 1
 
 #: How many bees move at once in one pass.
 #:
@@ -129,25 +120,19 @@ def seats_wanted(state: dict[str, Any], mine: int) -> int:
 
     * a room that is not forming, or one where a hive has already reached
       quorum, needs nothing;
-    * an EMPTY room gets one bee, so the next person through the door is not
-      asked to be the first;
+    * an EMPTY room, or one holding only stand-ins, gets nobody — sims wait
+      for a person who has paid for a seat;
     * a room with people in it gets the seats that bring EVERY hive to quorum,
       because seats are dealt to the emptiest hive and that is how many the
       deal will absorb before any one hive gets there. A hive already over
       quorum contributes nothing, so a lopsided board is not charged for its
       full hives.
-
-    And the one that is a refusal rather than an answer: a room holding only
-    sims is left alone. It is what stops the greeter reading as somebody
-    waiting and the swarm filling a board that no person is sitting at.
     """
     if str(state.get("state")) != "forming":
         return 0
     room = max(0, MAX_BEES - mine)
     seated = state.get("bees") or []
 
-    if not seated:
-        return min(GREETERS, room)
     if not any(not is_sim(b) for b in seated):
         return 0
 
@@ -368,6 +353,34 @@ class Swarm:
 #: How long a round can possibly last: the server's ceiling, plus room to settle.
 ROUND_CEILING_S = 11 * 60
 
+#: How long a shift keeps watching after the last human leaves.
+#:
+#: Two and a half minutes: long enough that a patron who queues for the next
+#: round is still met, short enough that an empty meadow does not keep a
+#: container awake until the five-minute taking-work window runs out.
+IDLE_GRACE_S = 150.0
+
+
+def human_in_forming_lobby(state: dict[str, Any]) -> bool:
+    """Is a non-sim bee seated in a lobby that is still taking seats?"""
+    if str(state.get("state")) != "forming":
+        return False
+    return any(not is_sim(b) for b in (state.get("bees") or []))
+
+
+def human_waiting_or_playing(state: dict[str, Any]) -> bool:
+    """Is a person seated in the forming lobby, or still in a running match?"""
+    if str(state.get("state")) not in ("forming", "running"):
+        return False
+    return any(not is_sim(b) for b in (state.get("bees") or []))
+
+
+def shift_bees_in_running_match(state: dict[str, Any], npubs: set[str]) -> bool:
+    """Are any of this shift's bees still on a board that is under way?"""
+    if str(state.get("state")) != "running" or not npubs:
+        return False
+    return any(str(b.get("npub")) in npubs for b in (state.get("bees") or []))
+
 
 async def run(
     url: str, coupon: str, seconds: float, hard_cap: float = 840.0, log: Any = logger
@@ -389,6 +402,12 @@ async def run(
     then keeps playing whatever it already committed to until that round ends —
     bounded by `hard_cap`, which must sit inside Modal's own timeout. It never
     joins a match it cannot see through.
+
+    A third clock is idleness. The schedule still fires every three minutes,
+    but a shift that finds no human in a forming lobby — and none of its own
+    bees in a running match — leaves at once. One that was busy and then finds
+    nobody waiting or playing stays for `IDLE_GRACE_S` in case they queue
+    again, then leaves rather than watching an empty meadow.
     """
     swarm = Swarm(url=url, coupon=coupon)
     # One throwaway identity just to read the board. `match_state` is free and
@@ -396,6 +415,8 @@ async def run(
     reader = Hive(url, *new_key())
     started = time.monotonic()
     first_seen: float | None = None
+    idle_since: float | None = None
+    saw_board = False
     tally = {"joined": 0, "moves": 0, "polls": 0, "retired": 0}
     try:
         while True:
@@ -408,20 +429,31 @@ async def run(
             elapsed = time.monotonic() - started
             running = str(state.get("state")) == "running"
             committed = bool(swarm.bees) and running
+            mine = {b.npub for b in swarm.bees}
+            ours_running = shift_bees_in_running_match(state, mine)
+
+            # One look at shift start. No human in a forming lobby, and none of
+            # ours in a running match, means there is nothing this container
+            # can do that the next one cannot do later.
+            if not saw_board:
+                saw_board = True
+                if not human_in_forming_lobby(state) and not ours_running:
+                    log.info("no human waiting — leaving this idle shift")
+                    break
 
             if str(state.get("state")) == "forming":
                 seated = state.get("bees") or []
                 crowd = [b for b in seated if not is_sim(b)]
-                empty = not seated
 
                 # How long a PERSON has been waiting, which is neither how long
                 # this shift has watched nor how old the oldest bee is. The
                 # server's `waiting_s` measures the longest-seated bee, and
-                # after a greeter that is the greeter — a figure with nothing to
-                # do with anybody's patience. It is still the better number when
-                # every bee in the room is a person, which is what it was added
-                # for: a shift starting beside a room already waiting should not
-                # restart the clock on somebody else's patience.
+                # after a leftover stand-in that is the stand-in — a figure
+                # with nothing to do with anybody's patience. It is still the
+                # better number when every bee in the room is a person, which
+                # is what it was added for: a shift starting beside a room
+                # already waiting should not restart the clock on somebody
+                # else's patience.
                 first_seen = (first_seen or time.monotonic()) if crowd else None
                 server_wait = (
                     float(state.get("waiting_s") or 0.0) if len(crowd) == len(seated) else 0.0
@@ -430,12 +462,10 @@ async def run(
 
                 # Only take a match there is time left to see through.
                 room_to_finish = elapsed + ROUND_CEILING_S <= hard_cap
-                # A greeter waits for nothing. The patience exists to give a
-                # room a chance to fill itself, and an empty room has nobody in
-                # it to do that — twelve seconds of an empty meadow is the
-                # thing the greeter is for. `seats_wanted` decides WHAT to seat
-                # and refuses a room of sims; this only decides WHEN to ask.
-                if room_to_finish and (empty or waited >= PATIENCE_S):
+                # `seats_wanted` decides WHAT to seat and refuses an empty room
+                # or a room of sims; this only decides WHEN to ask. Patience
+                # exists to give a room a chance to fill itself.
+                if room_to_finish and waited >= PATIENCE_S:
                     tally["joined"] = await swarm.top_up(state)
                 elif not room_to_finish and not swarm.bees:
                     logger.info("leaving this lobby to the next shift — not enough of mine left")
@@ -444,6 +474,21 @@ async def run(
 
             tally["moves"] += await swarm.play_once(state)
             tally["retired"] += await swarm.forget_finished(state)
+
+            # After the round is forgotten, ask again whether anybody still
+            # needs this shift. A human waiting or playing, or one of ours
+            # still on a running board, keeps it; otherwise the idle clock
+            # starts and the shift leaves once the grace has run.
+            mine = {b.npub for b in swarm.bees}
+            busy = human_waiting_or_playing(state) or shift_bees_in_running_match(state, mine)
+            now = time.monotonic()
+            if busy:
+                idle_since = None
+            else:
+                idle_since = idle_since or now
+                if now - idle_since >= IDLE_GRACE_S:
+                    log.info("nobody waiting or playing for %.0fs — leaving", now - idle_since)
+                    break
 
             # Stop taking work after the window, but never walk out on bees that
             # are still playing.

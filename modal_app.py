@@ -3,7 +3,8 @@
 A match starts when one hive reaches its quorum of eight. A lone patron who has
 paid for a bee would otherwise sit in a lobby waiting for seven strangers who
 are not coming — so this watches for a room that has waited long enough, seats
-just enough bees to start it, and plays them.
+just enough bees to start it, and plays them. A shift that finds nobody waiting
+leaves at once; one that was busy decays to idle once no human is left.
 
 **Three things it deliberately is not.**
 
@@ -91,7 +92,7 @@ config = modal.Secret.from_name("beesknees-sim", required_keys=["BEESKNEES_URL"]
     memory=512,
 )
 def tend_hives() -> dict[str, int]:
-    """One shift: watch the board, fill a thin hive, play the bees that are due."""
+    """One shift: leave if nobody is waiting, otherwise fill a thin hive and play."""
     import asyncio
     import sys
 

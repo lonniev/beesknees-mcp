@@ -10,12 +10,14 @@ from __future__ import annotations
 import pytest
 
 from beesknees_mcp.sim_swarm import (
-    GREETERS,
     HIVES,
     MAX_BEES,
     QUORUM,
+    human_in_forming_lobby,
+    human_waiting_or_playing,
     is_sim,
     seats_wanted,
+    shift_bees_in_running_match,
 )
 
 
@@ -27,30 +29,27 @@ def forming(*bees: dict, **extra) -> dict:
     return {"state": "forming", "bees": list(bees), **extra}
 
 
-# ── Nobody wants to be first ─────────────────────────────────────────────
+# ── Nobody is seated for an empty room ───────────────────────────────────
 
 
-def test_an_empty_room_gets_one_bee():
-    """The whole point. A visitor arriving at eight empty combs is being asked
-    to start something; almost nobody wants to lead, and everybody will follow."""
-    assert seats_wanted(forming(), 0) == GREETERS
-    assert GREETERS == 1, "a second bot would be making up numbers"
+def test_an_empty_room_gets_nobody():
+    """Sims wait for a person who has paid for a seat. An empty meadow is not
+    a reason to mint a bee."""
+    assert seats_wanted(forming(), 0) == 0
 
 
-def test_the_greeter_is_seated_for_nobody_and_only_once():
-    # Seated, the room is no longer empty — and holds no people — so the next
-    # look asks for nothing. Without this, every poll would add another.
+def test_a_leftover_stand_in_does_not_draw_another():
+    # The room holds no people, so the next look asks for nothing. Without
+    # this, every poll would add another bee around a leftover.
     after = forming(bee(0, "sim-digger-0"))
     assert seats_wanted(after, 1) == 0
 
 
 def test_a_room_of_sims_is_never_filled_out():
-    """The rule that makes the greeter safe.
-
-    A greeter reads exactly like a bee waiting. If that were enough to trigger
-    a top-up, the swarm would fill the board around it and run a match of forty
-    bots and no players — spending a shift, settling a pot and producing a
-    result nobody was present for.
+    """A stand-in reads exactly like a bee waiting. If that were enough to
+    trigger a top-up, the swarm would fill the board around it and run a match
+    of forty bots and no players — spending a shift, settling a pot and
+    producing a result nobody was present for.
     """
     all_sims = forming(*(bee(h, f"sim-cautious-{h}") for h in range(HIVES)))
     assert seats_wanted(all_sims, 5) == 0
@@ -66,7 +65,7 @@ def test_one_person_waiting_is_topped_up_to_a_full_board():
     assert want == HIVES * QUORUM - 1
 
 
-def test_a_person_beside_the_greeter_still_counts():
+def test_a_person_beside_a_stand_in_still_counts():
     room = forming(bee(0, "sim-digger-0"), bee(1, "ab12cd34"))
     assert seats_wanted(room, 1) == HIVES * QUORUM - 2
 
@@ -92,8 +91,6 @@ def test_nothing_is_seated_into_a_match_that_is_not_forming(state):
 def test_a_shift_never_exceeds_its_own_ceiling():
     assert seats_wanted(forming(bee(0, "p")), MAX_BEES) == 0
     assert seats_wanted(forming(bee(0, "p")), MAX_BEES - 3) == 3
-    # And the greeter is bound by it too, rather than being a special case
-    # that walks past the cap.
     assert seats_wanted(forming(), MAX_BEES) == 0
 
 
@@ -101,9 +98,9 @@ def test_a_shift_never_exceeds_its_own_ceiling():
 
 
 def test_a_sim_is_known_by_its_label():
-    # By label, not by npub: the greeter this shift must not mistake for a
-    # person was very likely seated by the shift before it, and only the label
-    # travels in `match_state`.
+    # By label, not by npub: a leftover stand-in this shift must not mistake
+    # for a person was very likely seated by the shift before it, and only the
+    # label travels in `match_state`.
     assert is_sim({"label": "sim-digger-3"})
     assert not is_sim({"label": "ab12cd34"})
 
@@ -269,3 +266,239 @@ def test_a_bee_with_no_label_counts_as_a_person():
 
     assert all_stand_ins([{"hive": 0, "seat": 0, "npub": "npub1x"}]) is False
     assert all_stand_ins([{"label": None}]) is False
+
+
+# ── Who keeps a shift awake ──────────────────────────────────────────────
+
+
+def test_a_human_in_a_forming_lobby_is_waiting():
+    assert human_in_forming_lobby(forming(bee(0, "ab12cd34")))
+    assert not human_in_forming_lobby(forming())
+    assert not human_in_forming_lobby(forming(bee(0, "sim-digger-0")))
+    assert not human_in_forming_lobby({"state": "running", "bees": [bee(0, "ab12cd34")]})
+
+
+def test_a_human_waiting_or_playing_is_on_the_board():
+    assert human_waiting_or_playing(forming(bee(0, "ab12cd34")))
+    assert human_waiting_or_playing({"state": "running", "bees": [bee(0, "ab12cd34")]})
+    assert not human_waiting_or_playing(forming())
+    assert not human_waiting_or_playing({"state": "running", "bees": [bee(0, "sim-digger-0")]})
+    assert not human_waiting_or_playing({"state": "ended", "bees": [bee(0, "ab12cd34")]})
+
+
+def test_a_shift_bee_is_recognised_only_while_the_match_runs():
+    mine = {"npub1sim-digger-0"}
+    running = {"state": "running", "bees": [bee(0, "sim-digger-0")]}
+    assert shift_bees_in_running_match(running, mine)
+    assert not shift_bees_in_running_match(forming(bee(0, "sim-digger-0")), mine)
+    assert not shift_bees_in_running_match(running, {"npub1someone-else"})
+    assert not shift_bees_in_running_match(running, set())
+
+
+# ── A shift decays to idle ───────────────────────────────────────────────
+
+
+class _Clock:
+    """A clock that only moves when the shift sleeps, so a 150s grace is instant."""
+
+    def __init__(self) -> None:
+        self.now = 1_000.0
+
+    def monotonic(self) -> float:
+        return self.now
+
+    async def sleep(self, seconds: float) -> None:
+        self.now += float(seconds)
+
+
+def _board(state: str, *bees: dict, **extra) -> dict:
+    return {
+        "success": True,
+        "state": state,
+        "bees": list(bees),
+        "poll_after_ms": 1000,
+        "waiting_s": extra.pop("waiting_s", 0),
+        "seed": 1,
+        "open_cells": [],
+        "taken_pollen": [],
+        **extra,
+    }
+
+
+class _SilentHive:
+    async def aclose(self) -> None:
+        return None
+
+
+def _install_shift(monkeypatch, clock: _Clock, next_board):
+    """A Hive that never leaves the process, and a clock the test owns."""
+    from beesknees_mcp import sim_swarm
+
+    class Hive:
+        def __init__(self, *a, **k) -> None:
+            return None
+
+        async def call(self, tool: str, **kw):
+            if tool == "match_state":
+                return next_board()
+            return {"success": True, "moved": False, "hive": 0, "seat": 1}
+
+        async def aclose(self) -> None:
+            return None
+
+    monkeypatch.setattr(sim_swarm, "Hive", Hive)
+    monkeypatch.setattr(sim_swarm, "new_key", lambda: ("nsec", "npub-reader"))
+    monkeypatch.setattr(sim_swarm.time, "monotonic", clock.monotonic)
+    monkeypatch.setattr(sim_swarm.asyncio, "sleep", clock.sleep)
+
+
+@pytest.mark.asyncio
+async def test_an_idle_shift_exits_immediately_when_the_lobby_is_empty(monkeypatch):
+    """The schedule still fires every three minutes. A container that finds
+    nobody waiting has nothing to do that the next one cannot do later."""
+    from beesknees_mcp.sim_swarm import run
+
+    clock = _Clock()
+    polls = {"n": 0}
+
+    def board():
+        polls["n"] += 1
+        return _board("forming")
+
+    _install_shift(monkeypatch, clock, board)
+    started = clock.now
+    tally = await run("http://hive", "", seconds=300, hard_cap=840)
+    assert tally["polls"] == 1
+    assert tally["joined"] == 0
+    assert clock.now == started, "an idle shift must not sit through a poll interval"
+    assert polls["n"] == 1
+
+
+@pytest.mark.asyncio
+async def test_an_idle_shift_exits_immediately_when_the_lobby_is_sim_only(monkeypatch):
+    from beesknees_mcp.sim_swarm import run
+
+    clock = _Clock()
+
+    def board():
+        return _board("forming", bee(0, "sim-digger-0"))
+
+    _install_shift(monkeypatch, clock, board)
+    tally = await run("http://hive", "", seconds=300, hard_cap=840)
+    assert tally["polls"] == 1
+    assert tally["joined"] == 0
+
+
+@pytest.mark.asyncio
+async def test_an_idle_shift_exits_immediately_when_a_match_is_running_without_its_bees(
+    monkeypatch,
+):
+    """A new shift cannot play bees another process minted. A running match
+    with no human in the forming lobby is not a reason to stay."""
+    from beesknees_mcp.sim_swarm import run
+
+    clock = _Clock()
+
+    def board():
+        return _board("running", bee(0, "ab12cd34"), bee(1, "sim-digger-0"))
+
+    _install_shift(monkeypatch, clock, board)
+    tally = await run("http://hive", "", seconds=300, hard_cap=840)
+    assert tally["polls"] == 1
+
+
+@pytest.mark.asyncio
+async def test_a_shift_stays_alive_when_a_human_is_seated(monkeypatch):
+    from beesknees_mcp.sim_swarm import run
+
+    clock = _Clock()
+    polls = {"n": 0}
+
+    def board():
+        polls["n"] += 1
+        return _board("forming", bee(0, "ab12cd34"), waiting_s=0)
+
+    _install_shift(monkeypatch, clock, board)
+    tally = await run("http://hive", "", seconds=5, hard_cap=840)
+    assert tally["polls"] > 1, "a seated human must keep the shift watching"
+    assert polls["n"] > 1
+    assert clock.now >= 1_000.0 + 5
+
+
+@pytest.mark.asyncio
+async def test_a_shift_stays_alive_when_its_bee_is_in_a_running_match(monkeypatch):
+    """Once this shift has seated a bee, a running match is its work even if
+    the person who drew the fill has gone. Walking out would strand the bee."""
+    from beesknees_mcp.sim_swarm import SimBee, Swarm, run
+
+    clock = _Clock()
+    phase = {"state": "forming"}
+
+    def board():
+        if phase["state"] == "forming":
+            return _board("forming", bee(0, "ab12cd34"), waiting_s=20)
+        return _board(
+            "running",
+            {"hive": 0, "seat": 0, "npub": "npub1shift", "label": "sim-digger-0",
+             "cell": 200, "phase": "forage"},
+        )
+
+    async def seat_one(self, state):
+        if not self.bees:
+            self.bees.append(
+                SimBee(
+                    nsec="",
+                    npub="npub1shift",
+                    strategy="digger",
+                    hive=_SilentHive(),
+                    hive_id=0,
+                    seat=0,
+                    next_at=0.0,
+                    label="sim-digger-0",
+                )
+            )
+        phase["state"] = "running"
+        return len(self.bees)
+
+    async def no_moves(self, state):
+        return 0
+
+    _install_shift(monkeypatch, clock, board)
+    monkeypatch.setattr(Swarm, "top_up", seat_one)
+    monkeypatch.setattr(Swarm, "play_once", no_moves)
+
+    tally = await run("http://hive", "", seconds=8, hard_cap=840)
+    assert tally["joined"] == 1
+    assert tally["polls"] > 2, "a shift bee still racing must keep the shift alive"
+    # The human is gone and the match is still running: idle grace must not
+    # have been what ended this. The taking-work window is what did.
+    assert clock.now >= 1_000.0 + 8
+
+
+@pytest.mark.asyncio
+async def test_a_shift_exits_after_the_idle_grace_once_nobody_is_waiting_or_playing(
+    monkeypatch,
+):
+    """Stay long enough for a patron to queue again; then leave. The five-minute
+    taking-work window is not the idle clock."""
+    from beesknees_mcp.sim_swarm import IDLE_GRACE_S, run
+
+    clock = _Clock()
+    polls = {"n": 0}
+
+    def board():
+        polls["n"] += 1
+        if polls["n"] <= 2:
+            return _board("forming", bee(0, "ab12cd34"), waiting_s=0)
+        return _board("forming")
+
+    _install_shift(monkeypatch, clock, board)
+    started = clock.now
+    tally = await run("http://hive", "", seconds=10_000, hard_cap=20_000)
+    elapsed = clock.now - started
+    assert tally["polls"] > 2
+    assert elapsed >= IDLE_GRACE_S
+    assert elapsed < IDLE_GRACE_S + 10, (
+        f"idle grace is {IDLE_GRACE_S}s; the shift ran {elapsed:.0f}s"
+    )
+    assert 120 <= IDLE_GRACE_S <= 180
