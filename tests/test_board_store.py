@@ -123,7 +123,8 @@ class FakeVault:
                                   "quorum_at": None, "started_at": None,
                                   "seed": p[1] if len(p) > 1 else 0,
                                   "board": p[2] if len(p) > 2 else "",
-                                  "winner_npub": None, "winner_hive": None}
+                                  "winner_npub": None, "winner_hive": None,
+                                  "swarm_wake_at": None, "swarm_wake_ok": False}
             return {"rows": [{"match_id": p[0]}], "rowCount": 1}
 
         # Every match row carries `pot_sats`, because the real ones do — it is a
@@ -506,6 +507,37 @@ class FakeVault:
 
         if "winner_npub AS npub" in s:
             return {"rows": [], "rowCount": 0}
+
+        if "swarm_wake_at = now()" in s:
+            import time as _time
+
+            m = self.matches.get(p[0])
+            if not m or m.get("state") != "forming":
+                return {"rows": [], "rowCount": 0}
+            prefix = str(p[1]).rstrip("%")
+            human = any(
+                b["match_id"] == p[0]
+                and not str(b.get("label") or "").startswith(prefix)
+                for b in self.bees.values()
+            )
+            if not human:
+                return {"rows": [], "rowCount": 0}
+            retry_s, hold_s = int(p[2]), int(p[3])
+            last = m.get("swarm_wake_at")
+            if last is not None:
+                age = _time.time() - float(last)
+                need = hold_s if m.get("swarm_wake_ok") else retry_s
+                if age < need:
+                    return {"rows": [], "rowCount": 0}
+            m["swarm_wake_at"] = _time.time()
+            m["swarm_wake_ok"] = False
+            return {"rows": [{"match_id": p[0]}], "rowCount": 1}
+
+        if s.startswith(f"UPDATE {store.MATCHES} SET swarm_wake_ok"):
+            m = self.matches.get(p[0])
+            if m:
+                m["swarm_wake_ok"] = True
+            return {"rows": [], "rowCount": 1 if m else 0}
 
         if s.startswith(f"UPDATE {store.MATCHES} SET quorum_at"):
             m = self.matches[p[0]]

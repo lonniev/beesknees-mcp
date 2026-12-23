@@ -2,14 +2,19 @@
 
 A match starts when one hive reaches its quorum of eight. A lone patron who has
 paid for a bee would otherwise sit in a lobby waiting for seven strangers who
-are not coming — so this watches for a room that has waited long enough, seats
-just enough bees to start it, and plays them. A shift that finds nobody waiting
-leaves at once; one that was busy decays to idle once no human is left.
+are not coming — so a shift seats just enough bees to start it, and plays them.
+A shift that finds nobody waiting leaves at once; one that was busy decays to
+idle once no human is left.
+
+The app is spawned on demand. Horizon asks for a shift when a person joins a
+forming lobby, and again (rate-limited) if that lobby is still waiting after a
+spawn miss or a shift handover. Nothing runs while the meadow is empty.
 
 **Three things it deliberately is not.**
 
 It is not privileged. Each sim bee is an ordinary patron with its own key,
 signing its own proof, charged the same fares and refused by the same fences.
+The operator nsec never comes near this runner.
 
 It is not free by exemption. It is free by COUPON, so the fares are still
 computed and still recorded — a match part-filled by sim bees does not quietly
@@ -23,6 +28,10 @@ entirely. Every sim bee waits a human beat on top of its rest — see
 `sim_bees.human_pause` — and that pause is the feature, not an oversight.
 
 Deploy:  modal deploy modal_app.py
+
+Then courier `modal_token_id`, `modal_token_secret` and `modal_app_name`
+(`beesknees-sim-bees`) into the operator vault. Until those three are vaulted,
+lobbies still form and people can still play; the swarm simply does not start.
 """
 
 from __future__ import annotations
@@ -66,39 +75,31 @@ config = modal.Secret.from_name("beesknees-sim", required_keys=["BEESKNEES_URL"]
     # The timeout is the outermost ring and must sit outside the hard cap in
     # `run`, or Modal kills a shift that has bees still out.
     #
-    # EVERY THREE MINUTES, not six, and the arithmetic is the reason.
-    #
     # A shift only seats while it could still see a whole round out:
-    # `elapsed + ROUND_CEILING_S <= hard_cap` is `elapsed <= 180s`. It then
-    # spends the rest of its life refusing — which is correct, and was invisible
-    # while shifts started every six minutes, because it left a 180-second hole
-    # in every 360 where NO shift would seat a bee at all. A patron who arrived
-    # in one of those holes waited out the entire gap watching an empty lobby.
-    #
-    # At three minutes the windows abut: [0,180], [180,360], [360,540]. There is
-    # always exactly one shift willing to seat, and the handover is staggered by
-    # `PATIENCE_S` — an arriving shift waits 45s before its first top-up, by
-    # which time the outgoing one is out of its window — so the two never seat
-    # into the same lobby at once.
-    #
-    # It costs twice the invocations, each of them I/O-bound and mostly asleep.
-    # That is the price of a lobby that is never uncovered, and it went up in
-    # value the moment quorum became per-hive: a room used to need seven bees
-    # and now needs about forty.
-    schedule=modal.Period(minutes=3),
+    # `elapsed + ROUND_CEILING_S <= hard_cap` is `elapsed <= 180s`. Horizon
+    # holds a successful spawn for that window, then a lobby that is still
+    # forming may ask for the next shift. An arriving shift waits `PATIENCE_S`
+    # before its first top-up, by which time the outgoing one is out of its
+    # window, so the two never seat into the same lobby at once.
     timeout=900,
     # Entirely I/O bound: it waits on HTTP and on its own deliberate pauses.
     cpu=0.5,
     memory=512,
 )
-def tend_hives() -> dict[str, int]:
-    """One shift: leave if nobody is waiting, otherwise fill a thin hive and play."""
+def tend_hives(trigger: str = "") -> dict[str, int]:
+    """One shift: leave if nobody is waiting, otherwise fill a thin hive and play.
+
+    `trigger` is the string `ModalExecutor.submit` passes — `join_match` or
+    `match_state` when Horizon spawned this shift, empty when a laptop ran it.
+    """
     import asyncio
     import sys
 
     sys.path.insert(0, "/root/src")
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     log = logging.getLogger(APP_NAME)
+    if trigger:
+        log.info("shift started by %s", trigger)
 
     from beesknees_mcp.sim_swarm import run
 

@@ -131,7 +131,7 @@ always check where it went.
 | `src/beesknees_mcp/board_store.py` | The shared board and the settlements, in Neon |
 | `src/beesknees_mcp/payouts.py` | Sending the charity and winner shares over Lightning |
 | `scheduler-worker/` | Cloudflare cron that asks the hives to advance every minute (`beesknees_check_now`, free, no secrets) |
-| `modal_app.py` | The sim bees: seats just enough ordinary, coupon-funded bees to start a thin hive |
+| `modal_app.py` | The sim bees: spawned when a person joins a forming lobby, seats just enough ordinary, coupon-funded bees to start a thin hive |
 | `frontend/src/game/` | The same rules in TypeScript — the client's engine |
 | `frontend/src/lib/polar.ts` | Cell ⇄ wedge, and the tap hit test |
 | `frontend/src/lib/stageMath.ts` | What changed between two looks at a hive — the WebGL board's diff |
@@ -153,9 +153,16 @@ a drift fails a build instead of a match.
 3. **Secure Courier** — deliver `btcpay_host`, `btcpay_api_key`,
    `btcpay_store_id` via `beesknees_request_credential_channel`. Never as env
    vars, never in code.
-4. **Set prices in Pricing Studio** — new tools start unpriced, and nobody can
+4. **Sim bees (optional)** — `modal deploy modal_app.py`, keep the
+   `beesknees-sim` Modal secret (`BEESKNEES_URL`, optional
+   `BEESKNEES_SIM_COUPON`), then courier `modal_token_id`,
+   `modal_token_secret` and `modal_app_name` (`beesknees-sim-bees`) into the
+   same operator vault. A person joining a forming lobby then spawns a shift.
+   Without those three fields the lobby still forms and people can still play;
+   the swarm simply does not start. Nothing runs on a timer.
+5. **Set prices in Pricing Studio** — new tools start unpriced, and nobody can
    call an unpriced tool.
-5. **Deploy on Horizon** — `fastmcp.json` is already wired.
+6. **Deploy on Horizon** — `fastmcp.json` is already wired.
 
 **Get [Pricing Studio](https://github.com/lonniev/tollbooth-pricing-studio)
 (iOS).** It reads and writes the pricing model live in Neon, so prices never

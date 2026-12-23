@@ -354,8 +354,8 @@ def _install_shift(monkeypatch, clock: _Clock, next_board):
 
 @pytest.mark.asyncio
 async def test_an_idle_shift_exits_immediately_when_the_lobby_is_empty(monkeypatch):
-    """The schedule still fires every three minutes. A container that finds
-    nobody waiting has nothing to do that the next one cannot do later."""
+    """A shift is spawned when a person joins. A container that finds
+    nobody waiting has nothing to do that a later spawn cannot do."""
     from beesknees_mcp.sim_swarm import run
 
     clock = _Clock()
