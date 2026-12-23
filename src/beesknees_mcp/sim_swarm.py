@@ -403,11 +403,12 @@ async def run(
     bounded by `hard_cap`, which must sit inside Modal's own timeout. It never
     joins a match it cannot see through.
 
-    A third clock is idleness. The schedule still fires every three minutes,
-    but a shift that finds no human in a forming lobby — and none of its own
-    bees in a running match — leaves at once. One that was busy and then finds
-    nobody waiting or playing stays for `IDLE_GRACE_S` in case they queue
-    again, then leaves rather than watching an empty meadow.
+    A third clock is idleness. A shift is spawned when a person joins a
+    forming lobby, not on a timer. One that finds no human in a forming
+    lobby — and none of its own bees in a running match — leaves at once.
+    One that was busy and then finds nobody waiting or playing stays for
+    `IDLE_GRACE_S` in case they queue again, then leaves rather than
+    watching an empty meadow.
     """
     swarm = Swarm(url=url, coupon=coupon)
     # One throwaway identity just to read the board. `match_state` is free and

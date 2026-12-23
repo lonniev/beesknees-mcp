@@ -22,7 +22,11 @@ from typing import Annotated, Any
 from fastmcp import FastMCP
 from mcp.types import Icon
 from pydantic import Field
-from tollbooth.credential_templates import CredentialTemplate, FieldSpec
+from tollbooth.credential_templates import (
+    LONGRUNNER_CREDENTIAL_FIELDS,
+    CredentialTemplate,
+    FieldSpec,
+)
 from tollbooth.credential_validators import validate_btcpay_creds
 from tollbooth.params import PatronNpub
 from tollbooth.runtime import OperatorRuntime, register_standard_tools
@@ -96,6 +100,8 @@ mcp = FastMCP(
         "1. Register with an Authority (provides a Neon database automatically)\n"
         "2. Deliver operator secrets via Secure Courier:\n"
         "   - btcpay_host, btcpay_api_key, btcpay_store_id\n"
+        "   - optional, for the sim-bee swarm: modal_token_id, "
+        "modal_token_secret, modal_app_name\n"
         "   Call beesknees_request_credential_channel to start.\n\n"
         "## Pricing\n"
         "Tool prices are set dynamically by the operator's pricing model. Use "
@@ -162,8 +168,10 @@ _DOMAIN_TOOLS = [
         # Studio, ever.
         category="free",
         title="The live board",
-        # Only reads. Opening the next lobby belongs to the clock and to
-        # join_match, so the most-polled tool never changes anything.
+        # The board itself is only read. Opening the next lobby belongs to
+        # the clock and to join_match. A forming lobby with a person in it
+        # may ask Modal to start a sim-bee shift, rate-limited in Neon, and
+        # a wake miss never changes the answer.
         behavior=READS,
         intent="The live board — every hive and every bee, since a sequence number",
     ),
@@ -365,8 +373,14 @@ runtime = OperatorRuntime(
     tool_registry={**STANDARD_IDENTITIES, **TOOL_REGISTRY},
     operator_credential_template=CredentialTemplate(
         service="beesknees-operator",
-        version=1,
-        description="Operator credentials for BTCPay Lightning payments",
+        # v2 adds the optional long-runner Modal fields so a human joining a
+        # lobby can spawn the sim-bee swarm. Required BTCPay fields are
+        # unchanged; a v1 delivery still satisfies them.
+        version=2,
+        description=(
+            "Operator credentials for BTCPay Lightning payments. Optional "
+            "Modal fields let a forming lobby spawn the sim-bee swarm on demand."
+        ),
         fields={
             "btcpay_host": FieldSpec(
                 required=True,
@@ -402,6 +416,7 @@ runtime = OperatorRuntime(
                     "https://www.usdalocalfoodportal.com/fe/fregisterpublicapi/ ."
                 ),
             ),
+            **LONGRUNNER_CREDENTIAL_FIELDS,
         },
     ),
     operator_credential_greeting=(
@@ -535,6 +550,14 @@ async def match_state(
         # somebody pays, and can be asked far less often.
         state = str(m.get("state") or "forming")
         poll_ms = 700 if state == "running" else 4000
+
+        # Fallback wake: a lobby that is still forming after a spawn miss or
+        # a shift handover. Rate-limited in Neon, and never allowed to fail
+        # the read — a patron watching the board must still see the board.
+        if state == "forming":
+            from beesknees_mcp.swarm_wake import maybe_wake_forming
+
+            await maybe_wake_forming(mid, trigger="match_state")
 
         # EQUAL, not "less than or equal". A match's `seq` only ever grows, so
         # a client whose `since_seq` is AHEAD of it is not up to date — it is
@@ -757,9 +780,17 @@ async def join_match(
         label: The name your bee flies under.
     """
     fare = fare_just_charged()  # FIRST. See `fare_just_charged`.
-    seat = await match_flow.join(npub, label[:32] or "A bee")
+    flown = label[:32] or "A bee"
+    seat = await match_flow.join(npub, flown)
     await _charged(npub, str(seat["match_id"]), "join_match", fare)
     await match_flow.advance()
+    # A person taking a new seat is what starts a shift. A sim bee joining
+    # the same lobby must not spawn another swarm, and a wake miss must
+    # never undo a seat that has already been paid for.
+    if not flown.startswith(board_store.SIM_LABEL) and not seat.get("already_seated"):
+        from beesknees_mcp.swarm_wake import maybe_wake_forming
+
+        await maybe_wake_forming(str(seat["match_id"]), trigger="join_match")
     return {"success": True, **seat}
 
 

@@ -246,16 +246,15 @@ def test_a_shift_refuses_a_match_it_cannot_finish() -> None:
 
 
 def test_no_lobby_is_ever_left_uncovered() -> None:
-    """A shift stops seating long before it stops running, so the SCHEDULE has
-    to close the gap.
+    """A shift stops seating long before it stops running, so a lobby that is
+    still forming after that window has to be able to ask for the next shift.
 
     A shift only takes a lobby it could still see a whole round out —
     `elapsed + ROUND_CEILING_S <= hard_cap` — which is the first 180 seconds of
-    a fourteen-minute life. That is correct and it is not the bug. The bug was
-    starting shifts every 360 seconds, which left a 180-second hole in every
-    360 where NO shift would seat a bee at all: a patron arriving in one of
-    those holes waited out the entire gap in front of an empty lobby, and the
-    log filled with "leaving this lobby to the next shift".
+    a fourteen-minute life. That is correct. Coverage used to come from a
+    three-minute cron; it now comes from an on-demand spawn, held in Neon for
+    that same seating window, with `match_state` as the fallback when a spawn
+    missed or a shift handed over.
 
     Every number here is READ from what ships. Restating them is how this
     arithmetic came to be wrong in the first place.
@@ -264,7 +263,7 @@ def test_no_lobby_is_ever_left_uncovered() -> None:
     import inspect
     import pathlib
 
-    from beesknees_mcp import sim_swarm
+    from beesknees_mcp import sim_swarm, swarm_wake
 
     src = pathlib.Path(__file__).resolve().parents[1] / "modal_app.py"
     tree = ast.parse(src.read_text())
@@ -279,25 +278,19 @@ def test_no_lobby_is_ever_left_uncovered() -> None:
     kw = {k.arg: k.value for k in call.keywords}
     hard_cap = float(ast.literal_eval(kw["hard_cap"]))
 
-    # The schedule, from the decorator.
-    period = next(
-        n for n in ast.walk(tree)
-        if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "Period"
-    )
-    every_s = float(ast.literal_eval(period.keywords[0].value)) * 60
-
     window = hard_cap - sim_swarm.ROUND_CEILING_S
     assert window > 0, "a shift that can never seat is not a shift"
-    assert every_s <= window, (
-        f"shifts start every {every_s:.0f}s but each only seats for its first "
-        f"{window:.0f}s — {every_s - window:.0f}s of every {every_s:.0f} has nobody willing to seat"
+    assert swarm_wake.HOLD_S == window, (
+        f"a successful spawn is held for {swarm_wake.HOLD_S:.0f}s but a shift "
+        f"only seats for its first {window:.0f}s"
     )
+    assert swarm_wake.HARD_CAP_S == hard_cap
 
     # And the handover must not have two shifts seating into one lobby: an
     # arriving shift waits `PATIENCE_S` before its first top-up, by which time
     # the outgoing one must be out of its window.
     assert sim_swarm.PATIENCE_S > 0
-    assert every_s + sim_swarm.PATIENCE_S > window, (
+    assert swarm_wake.HOLD_S + sim_swarm.PATIENCE_S > window, (
         "an arriving shift starts seating before the outgoing one stops"
     )
 

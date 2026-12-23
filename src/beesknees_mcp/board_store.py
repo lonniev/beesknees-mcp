@@ -251,6 +251,12 @@ _MIGRATIONS: list[str] = [
     f"ALTER TABLE {BEES} ADD COLUMN IF NOT EXISTS came_inward BOOLEAN NOT NULL DEFAULT FALSE",
     f"ALTER TABLE {MATCHES} ADD COLUMN IF NOT EXISTS seed BIGINT NOT NULL DEFAULT 0",
     f"ALTER TABLE {MATCHES} ADD COLUMN IF NOT EXISTS board TEXT NOT NULL DEFAULT ''",
+    # When a sim-bee shift was last asked for, and whether Modal accepted it.
+    # Horizon workers share neither memory nor a clock they can trust across a
+    # recycle, so the lease lives on the match row: one UPDATE wins, the rest
+    # see a held lease and do not spawn a second swarm into the same lobby.
+    f"ALTER TABLE {MATCHES} ADD COLUMN IF NOT EXISTS swarm_wake_at TIMESTAMPTZ",
+    f"ALTER TABLE {MATCHES} ADD COLUMN IF NOT EXISTS swarm_wake_ok BOOLEAN NOT NULL DEFAULT FALSE",
     f"CREATE INDEX IF NOT EXISTS bk_matches_state_idx ON {MATCHES} (state, created_at DESC)",
     f"CREATE INDEX IF NOT EXISTS bk_bees_npub_idx ON {BEES} (npub, match_id)",
     f"CREATE INDEX IF NOT EXISTS bk_fares_match_idx ON {FARES} (match_id)",
@@ -651,6 +657,44 @@ async def bee_of(match_id: str, npub: str) -> dict[str, Any] | None:
     )
     rows = _rows(r)
     return rows[0] if rows else None
+
+
+async def claim_swarm_wake(match_id: str, *, retry_s: int, hold_s: int) -> bool:
+    """Take the right to spawn a sim-bee shift for this forming lobby.
+
+    True means this caller won: stamp the attempt and spawn. False means
+    somebody else already holds the lease, the lobby is not forming, or no
+    person is seated — a room of stand-ins is not a reason to wake Modal.
+
+    A successful spawn is held for `hold_s` (the shift's seating window). A
+    failed one is retried after `retry_s`, so a Modal blip does not leave a
+    waiting patron uncovered for a whole shift, and a poll every four seconds
+    does not spawn a container on every look.
+    """
+    r = await _exec(
+        f"UPDATE {MATCHES} SET swarm_wake_at = now(), swarm_wake_ok = FALSE "
+        "WHERE match_id = $1 AND state = 'forming' "
+        f"AND EXISTS (SELECT 1 FROM {BEES} b WHERE b.match_id = $1 "
+        "  AND b.label NOT LIKE $2) "
+        "AND ("
+        "  swarm_wake_at IS NULL "
+        "  OR (swarm_wake_ok IS NOT TRUE "
+        "      AND swarm_wake_at <= now() - ($3 * interval '1 second')) "
+        "  OR (swarm_wake_ok IS TRUE "
+        "      AND swarm_wake_at <= now() - ($4 * interval '1 second'))"
+        ") "
+        "RETURNING match_id",
+        [match_id, f"{SIM_LABEL}%", int(retry_s), int(hold_s)],
+    )
+    return bool(_rows(r))
+
+
+async def mark_swarm_wake_ok(match_id: str) -> None:
+    """Modal accepted the spawn. Hold the lease for the seating window."""
+    await _exec(
+        f"UPDATE {MATCHES} SET swarm_wake_ok = TRUE WHERE match_id = $1",
+        [match_id],
+    )
 
 
 async def lobby_waited_s(match_id: str) -> int:

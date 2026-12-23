@@ -1,9 +1,8 @@
 name: Deploy Modal Sim Bees
 
 # `modal_app.py` is where the sim bees actually LIVE. Horizon serves the MCP and
-# Cloudflare serves the page; the swarm that keeps a thin hive playable — and
-# that now seats the first bee into an empty lobby so nobody has to be the one
-# who starts something — runs only in this container.
+# Cloudflare serves the page; the swarm that keeps a thin hive playable runs
+# only in this container, spawned when a person joins a forming lobby.
 #
 # Nothing deployed it. It was pushed by hand four times on 2026-09-07, each with
 # an uncommitted tree, and then main moved fifty commits. Six of those touched
