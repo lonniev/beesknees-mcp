@@ -1,0 +1,1 @@
+- tollbooth-dpyc 0.140.0 → 0.141.0, with the `telemetry` extra. `service_status` now publishes `telemetry_version` 1 and a compact OpenTelemetry snapshot of paid-tool calls, duration, sats, demand, upstream HTTP, Neon queries, async jobs, and process CPU/RSS. An OTLP push runs only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
