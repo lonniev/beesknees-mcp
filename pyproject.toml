@@ -20,7 +20,9 @@ dependencies = [
     # [modal] for the sim-bee runner: the swarm that fills a thin hive lives in a
     # Modal app, and the extra is what puts the client in the same resolution the
     # MCP already uses rather than a second list that drifts from it.
-    "tollbooth-dpyc[nostr,modal]==0.140.0",
+    # [telemetry] records request-driven OpenTelemetry metrics in process and
+    # publishes them on service_status; without it those hooks are no-ops.
+    "tollbooth-dpyc[nostr,modal,telemetry]==0.141.0",
 ]
 
 [project.optional-dependencies]
