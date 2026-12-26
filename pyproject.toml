@@ -22,7 +22,7 @@ dependencies = [
     # MCP already uses rather than a second list that drifts from it.
     # [telemetry] records request-driven OpenTelemetry metrics in process and
     # publishes them on service_status; without it those hooks are no-ops.
-    "tollbooth-dpyc[nostr,modal,telemetry]==0.145.0",
+    "tollbooth-dpyc[nostr,modal,telemetry]==0.146.0",
 ]
 
 [project.optional-dependencies]
