@@ -50,3 +50,19 @@ jobs:
       # composite action rather than a reusable workflow so this job keeps its
       # name, and with it the `test` status context branch protection requires.
       - uses: lonniev/dpyc-community/.github/actions/mcp-ci@main
+
+  scheduler-worker:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          check-latest: true
+
+      - name: Test the Nostr wake gate
+        working-directory: scheduler-worker
+        run: npm test

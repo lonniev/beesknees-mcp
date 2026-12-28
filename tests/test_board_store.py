@@ -542,7 +542,9 @@ class FakeVault:
         if s.startswith(f"UPDATE {store.MATCHES} SET quorum_at"):
             m = self.matches[p[0]]
             if m["state"] == "forming" and m["quorum_at"] is None:
-                m["quorum_at"] = "now"
+                import time as _time
+
+                m["quorum_at"] = _time.time()
             return {"rows": [], "rowCount": 1}
 
         if s.startswith(f"UPDATE {store.MATCHES} SET state = 'running'"):
