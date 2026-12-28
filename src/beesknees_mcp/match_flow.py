@@ -116,6 +116,9 @@ async def join(npub: str, label: str) -> dict[str, Any]:
     after = await store.seat_counts(mid)
     if any(n >= store.QUORUM for n in after.values()):
         await _mark_quorum(mid)
+    from beesknees_mcp.clock_wake import publish_clock
+
+    await publish_clock()
     return {"match_id": mid, "already_seated": False, **seat}
 
 
@@ -159,6 +162,9 @@ async def advance() -> dict[str, Any]:
             if done:
                 acted.append(f"ended {mid}")
     await ensure_forming()
+    from beesknees_mcp.clock_wake import publish_clock
+
+    await publish_clock()
     return {"acted": acted}
 
 

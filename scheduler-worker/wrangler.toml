@@ -8,11 +8,17 @@ compatibility_date = "2026-06-19"
 # round sits ended but unsettled, its charity share unrecorded.
 #
 # One minute, because what is being waited on is a twenty-second grace and a
-# ten-minute ceiling. Unlike the rest of the fleet this does NOT let Neon scale
-# to zero while matches are live, which is the honest cost of a real-time game
-# and why the tick is cheap and does nothing when nothing is due.
+# ten-minute ceiling. The tick first reads the operator's kind-30078 wake at
+# `beesknees:clock` on the Tollbooth relay. It calls `beesknees_check_now` only
+# when that event is unexpired, active, and due. No live due event, or a relay
+# that cannot be reached, skips Neon so NA Neon can suspend while the hives
+# are idle.
 [triggers]
 crons = ["* * * * *"]
 
 [vars]
 MCP_URL = "https://beesknees-mcp.fastmcp.app/mcp"
+RELAY_URL = "wss://relay.tollbooth-dpyc.org"
+# Public operator identity. The worker filters kind 30078 by this author; it
+# is not a secret and nothing here can sign.
+OPERATOR_PUBKEY = "204e2f91873e366e883417e2ff40be6b34c80903c2278080fcfe2a6f4e317462"

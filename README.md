@@ -130,7 +130,7 @@ always check where it went.
 | `src/beesknees_mcp/server.py` | Frozen tool catalog + `OperatorRuntime` bootstrap |
 | `src/beesknees_mcp/board_store.py` | The shared board and the settlements, in Neon |
 | `src/beesknees_mcp/payouts.py` | Sending the charity and winner shares over Lightning |
-| `scheduler-worker/` | Cloudflare cron that asks the hives to advance every minute (`beesknees_check_now`, free, no secrets) |
+| `scheduler-worker/` | Cloudflare cron that reads the kind-30078 `beesknees:clock` wake every minute and calls `beesknees_check_now` only when that clock is due (free, no secrets) |
 | `modal_app.py` | The sim bees: spawned when a person joins a forming lobby, seats just enough ordinary, coupon-funded bees to start a thin hive |
 | `frontend/src/game/` | The same rules in TypeScript — the client's engine |
 | `frontend/src/lib/polar.ts` | Cell ⇄ wedge, and the tap hit test |
