@@ -2,6 +2,12 @@ name = "beesknees-scheduler"
 main = "src/index.js"
 compatibility_date = "2026-06-19"
 
+# Production is the minute cron below. Nothing in this repo calls the worker
+# over HTTP, so the public workers.dev URL and preview URLs stay off. Without
+# these keys the next `wrangler deploy` would turn workers.dev back on.
+workers_dev = false
+preview_urls = false
+
 # A match that ends while nobody is watching must still settle. Every tool call
 # advances the clock opportunistically and any patron can poke `check_now`, so
 # this exists only for the quiet case — the last player closed their tab and a

@@ -1,0 +1,1 @@
+- The scheduler worker no longer publishes a `workers.dev` URL or preview URLs. Production still runs on the minute cron; nothing in CI, deploy, the frontend, or the MCP called the public `/tick` poke.
